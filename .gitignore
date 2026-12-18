@@ -12,3 +12,6 @@
 
 # Build snapshots / archives
 *.tar.gz
+
+# Native KDE GUI build output
+/gui/build/

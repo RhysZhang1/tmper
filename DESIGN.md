@@ -1,10 +1,10 @@
 # tmper — 项目架构与实现文档
 
 > **项目名称**: tmper — 终端音乐播放器
-> **语言**: Rust
+> **语言**: Rust（核心 + daemon + TUI）+ C++20 / Qt6 QML（可选 KDE GUI）
 > **平台**: Linux（主要在 Arch Linux + KDE Plasma 验证）
 > **文档状态**: 当前实现
-> **最后更新**: 2026-10-03
+> **最后更新**: 2026-12-18
 
 ---
 
@@ -37,8 +37,9 @@ tmper 是一个运行在终端中的全功能音乐播放器。核心特性：
 - **7 个视图**: 播放器、曲库、歌词、频谱、歌单管理、文件浏览器、设置
 - **5 套主题**: Tokyo Night、Dracula、Nord、Solarized Dark、Catppuccin Mocha
 - **Vim 风格操作**: 模态键盘，双键序列（gg、dd），/ 搜索
-- **播放与界面分进程**: 关掉 TUI 音乐继续；重新打开接回同一首同一进度
-- **MPRIS2**: 桌面媒体控件、媒体键与 `playerctl` 驱动的是 TUI 看到的那份状态
+- **播放与界面分进程**: 关掉 TUI 或 KDE GUI 音乐都继续；重新打开接回同一首同一进度
+- **可选 KDE Plasma 6 桌面界面**: `gui/` 提供基于 Qt6/QML + Kirigami 6 的原生桌面前端（`tmper-gui`），经同一 Unix Socket 协议连接 `tmper daemon`
+- **MPRIS2**: 桌面媒体控件、媒体键与 `playerctl` 驱动的是与界面同一份状态
 
 ---
 
@@ -72,7 +73,8 @@ tmper 是一个运行在终端中的全功能音乐播放器。核心特性：
 
 | 参数 | 走的路 | 说明 |
 |---|---|---|
-| `daemon` | `daemon::run()` | 前台跑播放器（正常由 TUI 按需分离启动） |
+| `daemon` | `daemon::run()` | 前台跑播放器（正常由 TUI/GUI 按需分离启动） |
+| `gui [文件]` | `gui_launcher::launch_gui()` | 查找并分离启动原生 KDE GUI（`tmper-gui`，复用同一 daemon 协议） |
 | `pause` / `next` / `status` / `quit` /… | `client::run_control()` | 连上、发一条、打印、退出；**绝不启动 daemon** |
 | 无参数 / `play <文件>` | TUI | 连不上就拉起 daemon |
 
@@ -1010,9 +1012,10 @@ tmper/
 │   ├── 2026-07-13-rewrite-and-fixes.md
 │   └── 2026-07-13-cleanup.md
 │
-├── src/                        # 源代码（一个 binary，两个角色）
-│   ├── main.rs                 #   入口：按动词分流 → daemon::run() / client::run_control() / TUI
-│   ├── cli.rs                  #   clap CLI：daemon 与一次性控制动词
+├── src/                        # 源代码（一个 binary，多个角色）
+│   ├── main.rs                 #   入口：按动词分流 → daemon::run() / gui_launcher / client::run_control() / TUI
+│   ├── cli.rs                  #   clap CLI：daemon、gui 与一次性控制动词
+│   ├── gui_launcher.rs         #   查找并分离启动 tmper-gui
 │   ├── daemon.rs               #   ★ daemon：socket 监听、每客户端任务、空闲退出、MPRIS 装配
 │   ├── client.rs               #   ★ 一次性动词的实现（连上、发一条、打印、退出）
 │   ├── config.rs               #   Config 加载/默认值
@@ -1089,6 +1092,18 @@ tmper/
 │       ├── handler.rs          #     KeyHandler（双键序列）
 │       ├── keymap.rs           #     KeyBindings 配置
 │       └── command.rs          #     : 命令解析器
+│
+├── gui/                        # 可选原生 KDE Plasma 6 GUI（C++20 / Qt6 / Kirigami 6）
+│   ├── CMakeLists.txt          #   构建 tmper-gui 与 tmper_gui_tests
+│   ├── src/                    #   IpcClient（协议 v2）、LyricsParser、ConfigStore、ThemeManager、SpectrumItem、PlayerController
+│   ├── qml/                    #   QML 视图与组件
+│   ├── resources/              #   SVG 图标与 .desktop 模板
+│   └── tests/                  #   QTest 单元测试
+│
+├── scripts/
+│   ├── build_gui.sh            #   编译 tmper-gui 并同步到 target/{release,debug}
+│   ├── install_desktop.sh      #   安装 KDE .desktop 与 SVG 图标
+│   └── validate.sh             #   端到端验证脚本
 │
 └── tests/
     └── fixtures/               #   测试数据

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=tmper
+GenericName=Music Player
+GenericName[zh_CN]=音乐播放器
+Comment=Terminal & KDE native music player backed by tmper daemon
+Comment[zh_CN]=由 tmper 后台引擎驱动的 KDE 原生音乐播放器
+Exec=@TMPER_GUI_EXEC@ %F
+Icon=io.github.rhyszhang1.tmper
+Terminal=false
+Categories=AudioVideo;Audio;Player;Qt;KDE;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/wav;audio/aac;audio/mp4;audio/x-aiff;audio/x-wav;
+StartupWMClass=io.github.rhyszhang1.tmper
+Keywords=music;audio;player;lyrics;spectrum;tmper;

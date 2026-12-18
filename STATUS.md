@@ -25,7 +25,7 @@
 - 播放器主视图在控制栏正上方常驻一行**曲目名 — 艺术家**，与封面图开关无关；封面面板的
   文字回退仍然照旧（无封面时它会再居中显示一份，是有意保留的占位内容）。
 - XDG 配置/数据/状态目录；默认配置和五套主题编译进可执行文件。
-- **播放与界面分进程**：关掉 TUI 音乐继续，重开接回同一首同一进度；`tmper play/pause/next/prev/stop/volume/status/quit` 是对运行中播放器的消息。
+- **播放与界面分进程**：关掉 TUI 或 KDE GUI 音乐都继续，重开接回同一首同一进度；`tmper gui [file]` 启动原生 KDE Qt6/Kirigami 桌面界面（跟随 Plasma 系统配色，支持拖放文件/目录），`tmper play/pause/next/prev/stop/volume/status/quit` 是对运行中播放器的消息。
 - **桌面集成（MPRIS2）**：daemon 在会话总线上占名 `org.mpris.MediaPlayer2.tmper`，Plasma 媒体控件、媒体键与 `playerctl` 看到的状态和 TUI 是同一份状态；封面以 `file://` URL 指向缓存文件。**已在真 Plasma 上验证**（2026-10-03）：媒体控件显示曲目与封面，控制正常。
 - **连接断了会自己接回来**：daemon 意外死亡时 TUI 顶部出一条横幅、继续可用，并在后台重连（daemon 没在监听就把它重新拉起，每次断线只拉一次）；这期间按下的键排队等连接恢复后按顺序送达。
 
@@ -38,7 +38,8 @@
 - 本轮验证覆盖 551 项测试、本机默认设备与虚拟 ALSA 输出、release 端到端和私有会话总线。
   Plasma 控件视觉效果、Kitty/SIXEL 真终端画面未重新验收；旧覆盖率仅为历史基线。
 
-- 只正式支持 Linux；macOS 和 Windows 未验证。
+- 只正式支持 Linux；macOS 和 Windows 未验证。编译 KDE GUI（`tmper-gui`）额外需要 Qt6、KF6 Kirigami、CMake 和 Ninja；TUI 本体保持纯 Rust、零 Qt 依赖。
+- 默认验证包含 Rust 547 项免设备测试（另有 7 项默认忽略）与 C++ GUI 单元测试（`tmper_gui_tests`）。
 - CLI 尚不能把目录直接作为临时播放队列，目录导入需在文件浏览器中操作。
 - 原生 Kitty/SIXEL 图像位于 Ratatui 缓冲区之外，终端兼容性取决于协议支持；通用回退是半块字符封面。封面矩形按图片宽高比自适应，并依赖终端上报的单元格像素尺寸：启动时用一趟探测拿到（`CSI 16 t`，Konsole 走这条；拿不到再试 `CSI 14 t` ÷ `CSI 18 t`，仍无则 `TIOCGWINSZ`），都不上报时（部分 tmux 配置、少数模拟器）退回 10×20 的假设值，此时封面比例仍正确但可能小一圈，可用配置里的 `cell_px` 覆盖。结果写进日志。
 - **两种图形协议都靠探测，但复用器里一律退字符画**：同一趟启动探测先问 Kitty 协议自己的能力查询（`ESC _ G … a=q`，Konsole 26.08 会答 `OK`），再用 `CSI c`（DA1）问 SIXEL 属性位，只有终端明确回答支持才发送对应载荷——Alacritty 两种都不支持（已实测），封面因此是字符画而不是空白面板。**xterm 的答案取决于启动参数**：SIXEL 是 VT340 特性，xterm 编译了它但按终端类型决定要不要上报，默认答「不支持」走字符画，`-ti vt340` 才答支持——探测采信的是终端当下的回答，这正是想要的行为。VTE 系（GNOME Terminal、xfce4-terminal）同上，但本机没装、未实测。识别到 `tmux` / `screen` / `zellij` 时**不问也不采信**图形能力，直接半块字符：复用器默认吞掉 DCS/APC 载荷，而查询回答可能仍来自底下的真终端，那正是「回答支持但面板空白」的组合；passthrough 包装未实现（需要 tmux 3.4+ 且 `allow-passthrough on`，属于用户侧配置）。实测与三个 Kitty 载荷 bug 的记录见 `progress/2026-10-03-terminal-graphics-probe.md`。

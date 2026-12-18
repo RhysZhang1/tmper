@@ -6,6 +6,7 @@ mod constants;
 mod daemon;
 mod error;
 mod event;
+mod gui_launcher;
 mod ipc;
 mod paths;
 mod player;
@@ -49,6 +50,7 @@ async fn main() -> error::AppResult<()> {
     // all.
     match cli.command {
         Some(Command::Daemon) => return daemon::run().await,
+        Some(Command::Gui { file }) => return gui_launcher::launch_gui(file),
         Some(command) if command.controls_a_running_player() => {
             return client::run_control(command).await;
         }

@@ -211,10 +211,23 @@ Upgrading from an old version needs nothing: the first run copies the old projec
 ## Quick start
 
 ```bash
-tmper                          # open the interface
-tmper play ~/Music/song.flac   # open it on a file
+tmper                          # open the terminal TUI
+tmper gui                      # open the native KDE Plasma 6 GUI
+tmper play ~/Music/song.flac   # open TUI on a file
+tmper gui  ~/Music/song.flac   # open KDE GUI on a file
 tmper status                   # ask the running player what it is doing
 ```
+
+### Optional: Native KDE Plasma 6 GUI
+
+The repository also includes a native Qt6 / QML + Kirigami 6 desktop frontend (`tmper-gui`) that connects to the same `tmper daemon`: closing the GUI window leaves music playing in the background, and you can run the TUI and GUI side-by-side in sync.
+
+```bash
+./scripts/build_gui.sh         # build gui/ into tmper-gui (requires Qt6 + KF6 Kirigami + CMake + Ninja)
+./scripts/install_desktop.sh   # install KDE application menu entry (.desktop) and SVG icon
+```
+
+The GUI follows KDE Plasma's system light/dark palette and accent color by default, supports switching to the 5 built-in themes and album-cover ambient backdrop in Settings, and accepts dragged audio files or folders directly from Dolphin.
 
 `j` / `k` move, `Enter` plays the selection, `Space` pauses, `q` closes the interface.
 
@@ -507,9 +520,10 @@ tmper/
 ├── themes/                       # five palettes, compiled into the binary
 ├── progress/                     # historical development notes; not current truth
 │
-├── src/                          # ~25,200 lines of Rust, one binary
+├── src/                          # ~25,500 lines of Rust, one binary
 │   ├── main.rs                   #   entry: dispatch on the verb
 │   ├── cli.rs                    #   clap verbs
+│   ├── gui_launcher.rs           #   locate and detach-launch tmper-gui
 │   ├── client.rs                 #   one-shot verbs: connect, send, print, exit
 │   ├── daemon.rs                 #   the player process
 │   ├── ipc/                      #   mod.rs framing, proto.rs the wire contract
@@ -531,6 +545,15 @@ tmper/
 │   ├── ui/                       #   theme, cover, views (7), widgets
 │   └── input/                    #   keymap, two-key sequences, `:` commands
 │
+├── gui/                          # optional native KDE Plasma 6 GUI (C++20 / Qt6 / Kirigami 6)
+│   ├── CMakeLists.txt            #   builds tmper-gui and tmper_gui_tests
+│   ├── src/                      #   IPC client, lyrics parser, config/theme, spectrum, controller
+│   ├── qml/                      #   QML views (NowPlaying / Lyrics / Queue / Library / Playlists / Settings)
+│   ├── resources/                #   SVG icon and .desktop template
+│   └── tests/                    #   QTest unit tests
+│
+├── scripts/                      # build_gui.sh, install_desktop.sh, validate.sh
+│
 └── tests/fixtures/               # test audio
 ```
 
@@ -541,10 +564,14 @@ tmper/
 ```bash
 cargo build                        # debug
 cargo build --release              # release (a single self-contained file)
-cargo test                         # default: 544 device-free tests
+cargo test                         # default: 547 device-free tests
 cargo test audio_output_ -- --ignored --test-threads=1  # needs a real/virtual device (6)
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all
+
+# Optional KDE GUI build & tests (requires Qt6 + KF6 Kirigami)
+bash scripts/build_gui.sh
+ctest --test-dir gui/build --output-on-failure
 
 # Full pre-commit check
 cargo fmt --all && cargo clippy --all-targets -- -D warnings && cargo test
@@ -605,6 +632,7 @@ replacement characters. That mistake has been made once already.
 | IPC | serde_json + unix socket | line-delimited JSON, no extra protocol crate |
 | Config | toml + serde + clap | config file and command line |
 | Encoding | encoding_rs | lyrics encoding detection |
+| KDE GUI (optional) | Qt6 / QML + KF6 Kirigami | native desktop frontend (`tmper-gui`) sharing the same Unix socket daemon |
 
 ---
 

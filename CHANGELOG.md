@@ -8,6 +8,12 @@
 
 ## [未发布]
 
+### 新增
+
+- **原生 KDE Plasma 6 桌面界面（`tmper-gui` / `tmper gui [file]`）**：基于 C++20 / Qt6 / QML 与 KF6 Kirigami 构建的独立图形前端，经 Unix Socket（NDJSON 协议 v2）连接同一 `tmper daemon`，与 TUI 互不影响且实时双向同步。
+- **关闭窗口后台继续播放**：关闭 GUI 窗口（`X` / `Alt+F4` / `Ctrl+Q`）仅断开前端连接、音乐继续在后台及 MPRIS2 播放；`Ctrl+Shift+Q` 或设置页「停止播放并退出后台」可彻底退出 daemon。
+- **KDE 主题与桌面集成**：默认跟随 Plasma 深浅色与系统强调色，并支持切换 5 套内置主题与专辑封面环境光背景；提供正在播放、动态歌词（逐字高亮与点击跳转）、队列、FTS5 曲库、歌单管理、偏好设置 6 个主视图与底部控制栏；支持从 Dolphin 拖放文件/目录，并提供 `./scripts/build_gui.sh` 与 `./scripts/install_desktop.sh` 安装 `.desktop` 与 SVG 图标。
+
 ### 修复
 
 - 修复 Vorbis 零音频帧导致的复制崩溃，按实际 seek 落点裁切样本并保留回退定位的包尾。

@@ -74,7 +74,10 @@ fn request_for(command: &Command) -> Option<Request> {
             volume: f32::from((*percent).min(100)) / 100.0,
         }),
         Command::Quit => Some(Request::Shutdown),
-        Command::Status | Command::Play { file: Some(_) } | Command::Daemon => None,
+        Command::Status
+        | Command::Play { file: Some(_) }
+        | Command::Daemon
+        | Command::Gui { .. } => None,
     }
 }
 

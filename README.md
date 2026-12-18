@@ -195,10 +195,23 @@ cargo install --path .
 ### 第三步：运行
 
 ```bash
-tmper                          # 打开界面
-tmper play ~/Music/歌曲.flac    # 打开界面并播放这个文件
+tmper                          # 打开终端 TUI 界面
+tmper gui                      # 打开 KDE Plasma 图形界面
+tmper play ~/Music/歌曲.flac    # 打开 TUI 并播放这个文件
+tmper gui  ~/Music/歌曲.flac    # 打开 KDE GUI 并播放这个文件
 tmper status                   # 看正在运行的播放器在做什么
 ```
+
+### 可选：编译安装 KDE Plasma 6 图形界面
+
+项目额外提供一套基于 Qt6 / QML / Kirigami 6 的原生 KDE 桌面界面（`tmper-gui`），与 TUI 共用同一个后台 `tmper daemon`：关掉 GUI 窗口同样仅退出界面、音乐继续播放，且可与 TUI 同时开启保持实时同步。
+
+```bash
+./scripts/build_gui.sh         # 编译 gui/ 为原生可执行文件 tmper-gui
+./scripts/install_desktop.sh   # 安装 KDE 应用菜单项 (.desktop) 与 SVG 图标
+```
+
+GUI 默认跟随 KDE Plasma 系统深浅色与强调色，也支持在设置页切换内置配色与封面环境光背景，并支持从 Dolphin 直接拖放音频文件或音乐目录。
 
 ### 从旧版本升级
 
@@ -516,9 +529,10 @@ tmper/
 ├── themes/                       # 编译进程序的五套主题
 ├── progress/                     # 历史开发记录，不代表当前实现
 │
-├── src/                          # 源代码（约 25,200 行 Rust，单 binary）
-│   ├── main.rs                   #   入口：按动词分流（daemon / 一次性命令 / TUI）
+├── src/                          # 源代码（约 25,500 行 Rust，单 binary）
+│   ├── main.rs                   #   入口：按动词分流（daemon / 一次性命令 / TUI / GUI）
 │   ├── cli.rs                    #   命令行解析
+│   ├── gui_launcher.rs           #   查找并分离启动原生 KDE GUI（tmper-gui）
 │   ├── client.rs                 #   一次性动词：连上、发一条、打印、退出
 │   ├── daemon.rs                 #   播放器进程：socket 监听、空闲退出、MPRIS 装配
 │   ├── ipc/                      #   进程间协议
@@ -553,6 +567,18 @@ tmper/
 │   │   └── widgets/              #     可复用组件
 │   └── input/                    #   键盘（键位 / 双键序列 / `:` 命令）
 │
+├── gui/                          # 可选原生 KDE Plasma 6 桌面界面（C++20 / Qt6 / Kirigami 6）
+│   ├── CMakeLists.txt            #   构建 tmper-gui 与 tmper_gui_tests
+│   ├── src/                      #   IPC 客户端、歌词解析、主题/配置管理、频谱控件、控制器
+│   ├── qml/                      #   QML 视图（正在播放 / 歌词 / 队列 / 曲库 / 歌单 / 设置）
+│   ├── resources/                #   SVG 图标与 .desktop 模板
+│   └── tests/                    #   QTest 单元测试
+│
+├── scripts/                      # 构建、测试与桌面集成脚本
+│   ├── build_gui.sh              #   CMake + Ninja 编译 tmper-gui
+│   ├── install_desktop.sh        #   安装 KDE 应用菜单入口与图标
+│   └── validate.sh               #   完整验证脚本
+│
 └── tests/fixtures/               # 测试音频
     ├── test.wav                  #   440Hz 正弦波
     ├── test.flac                 #   带完整标签的 FLAC
@@ -566,10 +592,14 @@ tmper/
 ```bash
 cargo build                        # 调试编译
 cargo build --release              # 发布编译（资源已内嵌的单文件）
-cargo test                         # 默认：544 个无需音频设备的测试
+cargo test                         # 默认：547 个无需音频设备的测试
 cargo test audio_output_ -- --ignored --test-threads=1  # 需要真实/虚拟设备（6 个）
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all
+
+# KDE GUI 编译与测试（可选，需 Qt6 + KF6 Kirigami）
+bash scripts/build_gui.sh
+ctest --test-dir gui/build --output-on-failure
 
 # 提交前完整检查
 cargo fmt --all && cargo clippy --all-targets -- -D warnings && cargo test
@@ -629,6 +659,7 @@ cargo test -- --ignored --nocapture print_the_player_view
 | 进程间 | serde_json + unix socket | 行分隔 JSON，不引入额外协议库 |
 | 配置 | toml + serde + clap | 配置文件 + 命令行参数 |
 | 编码 | encoding_rs | 歌词编码自动检测 |
+| KDE GUI (可选) | Qt6 / QML + KF6 Kirigami | 原生桌面图形前端（`tmper-gui`），经同一 Unix Socket 对接 daemon |
 
 ---
 

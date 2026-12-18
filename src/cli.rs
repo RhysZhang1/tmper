@@ -47,6 +47,11 @@ pub enum Command {
     /// Normally started on demand by the TUI; this is for watching it directly
     /// when something is wrong.
     Daemon,
+    /// Open the native KDE desktop GUI, optionally playing a file
+    Gui {
+        /// Optional audio file to play immediately in the GUI.
+        file: Option<PathBuf>,
+    },
 }
 
 impl Command {
@@ -57,7 +62,7 @@ impl Command {
         // that file, without one it means "carry on" — which is what every
         // other player's `play` means, and what a media key sends.
         match self {
-            Command::Daemon => false,
+            Command::Daemon | Command::Gui { .. } => false,
             Command::Play { file } => file.is_none(),
             Command::Pause
             | Command::Next
@@ -86,5 +91,26 @@ mod tests {
             err.to_string().contains(env!("CARGO_PKG_VERSION")),
             "the flag prints the version the binary was built from: {err}"
         );
+    }
+
+    #[test]
+    fn gui_verb_parses_with_and_without_file() {
+        let cli = Cli::try_parse_from(["tmper", "gui"]).expect("parse gui");
+        match cli.command {
+            Some(Command::Gui { file }) => {
+                assert!(file.is_none());
+                assert!(!Command::Gui { file }.controls_a_running_player());
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+
+        let cli = Cli::try_parse_from(["tmper", "gui", "/tmp/song.flac"]).expect("parse gui file");
+        match cli.command {
+            Some(Command::Gui { file }) => {
+                assert_eq!(file, Some(PathBuf::from("/tmp/song.flac")));
+                assert!(!Command::Gui { file }.controls_a_running_player());
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
     }
 }

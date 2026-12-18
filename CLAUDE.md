@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Terminal music player (codename: **tmper**) — a terminal-native music player for Arch Linux/KDE Plasma. Written in Rust with ratatui TUI framework. Supports multi-format audio decoding, metadata display, cover art, LRC lyrics syncing, spectrum visualizer, playlist management, a SQLite library index, and Vim-style keyboard navigation.
 
-The project is **implemented and working** (~25,200 lines of Rust, 544 default tests + 7 ignored (6 device-gated, 1 renderer utility)) and is **two processes in one binary**: a long-lived `tmper daemon` that owns the sound, the queue and the library, and a TUI client that attaches to it over a unix socket. Closing the TUI does not stop the music. The daemon also publishes the player on the session bus as an MPRIS2 player, so Plasma media controls, media keys and `playerctl` drive the same state the TUI shows.
+The project is **implemented and working** (~25,500 lines of Rust, 547 default tests + 7 ignored (6 device-gated, 1 renderer utility), plus an optional C++20/Qt6/Kirigami 6 KDE Plasma GUI in `gui/`) and is **two processes in one binary**: a long-lived `tmper daemon` that owns the sound, the queue and the library, and a TUI client (or standalone `tmper-gui` desktop client) that attaches to it over a unix socket. Closing the TUI or GUI window does not stop the music. The daemon also publishes the player on the session bus as an MPRIS2 player, so Plasma media controls, media keys and `playerctl` drive the same state the clients show.
 
 The source of truth for the architecture is `DESIGN.md`; `STATUS.md` holds current capabilities/limits/plan; per-session change logs live in `progress/`. All docs (CLAUDE.md / README.md / DESIGN.md / STATUS.md) were reconciled with the code on 2026-10-03.
 
@@ -82,6 +82,7 @@ Audio file → Symphonia (format probe + decoder) → PCM f32 samples   [daemon]
 src/
 ├── main.rs             # verb dispatch; per-process log file (client vs daemon)
 ├── cli.rs              # clap verbs; controls_a_running_player() splits TUI from control
+├── gui_launcher.rs     # locates and detach-spawns tmper-gui (`tmper gui [file]`)
 ├── client.rs           # one-shot verbs: connect, send one request, wait, print, exit
 ├── daemon.rs           # listener, per-client tasks, idle exit, MPRIS wiring, Daemon policy
 ├── ipc/
@@ -114,6 +115,8 @@ src/
 ├── constants.rs        # runtime tuning constants (timeouts, buffer sizes, FPS, idle exit)
 └── error.rs            # AppError (thiserror)
 ```
+
+Optional KDE GUI lives in `gui/` (`CMakeLists.txt`, `src/`, `qml/`, `resources/`, `tests/`) and talks to `tmper daemon` over the same NDJSON protocol v2 socket without touching TUI code.
 
 `library/` and `visualizer::{fft,processor}` are daemon-side now (only `player/` imports them); `audio::engine` is the daemon's private implementation but keeps its `pub` surface. `src/app/mod.rs` is the client and was deliberately **not** renamed — the rename would have touched ~150 tests and four documents for cosmetics.
 
@@ -148,8 +151,14 @@ cargo build --release
 
 # Run
 cargo run -- play <path/to/audio>     # opens the TUI on that file
+cargo run -- gui [path/to/audio]      # launches the KDE Plasma GUI (after build_gui.sh)
 cargo run -- status                   # talks to a player that is already running
 cargo run -- daemon                   # run the player in the foreground (debugging)
+
+# KDE GUI (optional, Qt6 + KF6 Kirigami)
+bash scripts/build_gui.sh             # build gui/build/tmper-gui (+ copy to target/)
+ctest --test-dir gui/build --output-on-failure
+bash scripts/install_desktop.sh       # install ~/.local/share/applications/*.desktop & SVG icon
 
 # Test
 cargo test                        # default: everything that needs no audio device
